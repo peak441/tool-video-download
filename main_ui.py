@@ -278,11 +278,12 @@ class ProfessionalDownloaderApp(ctk.CTk):
         self._fetch_thread = None
         self._last_preview_info = None
 
-        if self.logic.is_reelshort(url):
+        if self.logic.is_supported_drama_site(url):
             # show loading in preview card then open window
+            site_name = "DramaBox" if self.logic.is_dramabox(url) else "ReelShort"
             self.preview_card.pack(pady=(0, 0), padx=100, fill="x", before=self.adv_frame)
             self.thumb_label.configure(image=None, text="⏳", font=ctk.CTkFont(size=36))
-            self.prev_title_lbl.configure(text="កំពុងទាញព័ត៌មាន ReelShort…")
+            self.prev_title_lbl.configure(text=f"កំពុងទាញព័ត៌មាន {site_name}…")
             self.prev_uploader_lbl.configure(text="")
             self.prev_duration_lbl.configure(text="")
             self.prev_status_lbl.configure(text="")
@@ -301,11 +302,11 @@ class ProfessionalDownloaderApp(ctk.CTk):
 
     def _fetch_worker(self, url):
         try:
-            # ReelShort → open dedicated window
-            if self.logic.is_reelshort(url):
-                series = self.logic._reelshort_series_info(url)
-                self._last_preview_info = {'_reelshort': series}
-                self.after(0, self._open_reelshort_window, series, url)
+            # ReelShort / DramaBox → open dedicated window
+            if self.logic.is_supported_drama_site(url):
+                series = self.logic.get_series_info(url)
+                self._last_preview_info = {'_series': series}
+                self.after(0, self._open_drama_window, series, url)
                 return
             info = self.logic.fetch_info(url)
             self._last_preview_info = info
@@ -314,12 +315,12 @@ class ProfessionalDownloaderApp(ctk.CTk):
             self._last_preview_info = None
             self.after(0, self._preview_error, str(e))
 
-    def _open_reelshort_window(self, series, url):
+    def _open_drama_window(self, series, url):
         save_path = self.path_entry.get().strip() or self.logic.get_default_path()
         win = ReelShortWindow(self, self.logic, save_path=save_path)
         win.url_var.set(url)
-        # inject already-fetched series so grid builds instantly
-        win.after(100, win._on_fetch_done, series)
+        # inject already-fetched series so grid builds instantly (no extra network call)
+        win.after(100, win._on_fetched, series)
 
     def _apply_preview(self, info):
         # Thumbnail image
